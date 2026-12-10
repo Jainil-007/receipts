@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b6b53">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Receipts">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Receipts to PDF</title>
+<style>
+  :root { --ink:#1c2430; --muted:#5d6878; --line:#d5dbe3; --bg:#f3f5f8; --card:#ffffff; --accent:#0b6b53; --accent-ink:#ffffff; --warn:#8a5a00; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width: 720px; margin: 0 auto; padding: 36px 20px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 22px; font-size: 15px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:22px; }
+  #drop { border:2px dashed #9aa7b8; border-radius:12px; padding:38px 16px; text-align:center; cursor:pointer; background:#fafbfc; transition: background .15s, border-color .15s; }
+  #drop.over { background:#e7f4ef; border-color:var(--accent); }
+  #drop strong { display:block; font-size:18px; margin-bottom:6px; }
+  #drop span { color:var(--muted); font-size:14px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:16px; }
+  button { font: inherit; border-radius:8px; padding:10px 16px; border:1px solid var(--line); background:#fff; color:var(--ink); cursor:pointer; }
+  button:hover { background:#f1f3f6; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:600; padding:12px 22px; font-size:16px; }
+  button.primary:hover { background:#095a46; }
+  button:disabled { opacity:.5; cursor:default; }
+  #count { font-weight:600; }
+  fieldset.choice { border:0; padding:0; margin:16px 0 0; }
+  fieldset.choice legend { font-weight:600; font-size:15px; margin-bottom:6px; padding:0; }
+  fieldset.choice label { display:grid; grid-template-columns:auto 1fr; gap:8px; align-items:baseline; font-size:15px; padding:4px 0; cursor:pointer; }
+  .hint { color:var(--muted); font-size:13px; }
+  td .file { color:var(--muted); font-size:12px; }
+  a.save { display:inline-block; margin-left:10px; padding:5px 12px; border-radius:7px; background:var(--accent); color:#fff; text-decoration:none; font-size:14px; font-weight:600; }
+  @media (max-width: 520px) { main { padding: 22px 14px 40px; } h1 { font-size: 23px; } .card { padding: 16px; } #drop { padding: 30px 12px; } button.primary { width: 100%; } }
+  #progressWrap { margin-top:18px; display:none; }
+  #bar { height:12px; background:#e3e8ee; border-radius:6px; overflow:hidden; }
+  #bar > div { height:100%; width:0; background:var(--accent); transition: width .2s; }
+  #status { margin-top:8px; color:var(--muted); font-size:14px; }
+  #result { display:none; margin-top:18px; }
+  #result h2 { font-size:18px; margin:0 0 10px; }
+  table { border-collapse:collapse; width:100%; font-size:15px; }
+  td { padding:6px 4px; border-bottom:1px solid #edf0f4; }
+  td:last-child { text-align:right; font-variant-numeric: tabular-nums; }
+  .note { color:var(--warn); font-size:14px; margin-top:10px; }
+  .foot { color:var(--muted); font-size:13px; margin-top:18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Receipts to PDF</h1>
+  <p class="sub">Add receipt photos. You get one PDF with every receipt, cleaned up and in date order.</p>
+
+  <div class="card">
+    <div id="drop" tabindex="0" role="button" aria-label="Add receipt photos">
+      <strong id="dropTitle">Drop receipt photos here</strong>
+      <span id="dropSub">or click to choose photos (you can also drop a whole folder)</span>
+    </div>
+    <input id="pick" type="file" accept="image/*,.heic,.heif" multiple hidden>
+    <input id="pickDir" type="file" webkitdirectory hidden>
+
+    <div class="row">
+      <span id="count">No photos added yet</span>
+      <span style="flex:1"></span>
+      <button id="btnDir" type="button">Choose a folder</button>
+      <button id="btnClear" type="button" disabled>Clear</button>
+    </div>
+
+    <fieldset class="choice">
+      <legend>How should the PDFs be made?</legend>
+      <label><input type="radio" name="layout" id="optPerMonth" checked><span>A separate PDF for each month <span class="hint">(September in one PDF, October in another...)</span></span></label>
+      <label><input type="radio" name="layout" id="optAll"><span>One PDF with all months <span class="hint">(with a title page before each month)</span></span></label>
+    </fieldset>
+
+    <div class="row">
+      <button id="btnGo" class="primary" type="button" disabled>Create PDFs</button>
+    </div>
+
+    <div id="progressWrap">
+      <div id="bar"><div></div></div>
+      <div id="status"></div>
+    </div>
+
+    <div id="result">
+      <h2 id="resultTitle">Your PDF is ready</h2>
+      <table id="summary"></table>
+      <div id="notes"></div>
+      <div class="row">
+        <button id="btnOpen" class="primary" type="button">Open the folder</button>
+        <button id="btnShare" class="primary" type="button" style="display:none">Share PDFs</button>
+        <button id="btnSave" class="primary" type="button">Save PDFs again</button>
+        <button id="btnNew" type="button">Start a new batch</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="foot" id="foot"></p>
+</main>
+
+<script src="lib/ort/ort.wasm.min.js"></script>
+<script src="lib/exifr.umd.js"></script>
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="lib/heic2any.min.js"></script>
+<script src="dates.js"></script>
+<script src="ocr.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
